@@ -15,6 +15,7 @@ class User(Base):
     name = Column(String, nullable=True)
     bio = Column(String, nullable=True)
     avatar_url = Column(String, nullable=True)
+    cover_url = Column(String, nullable=True)
     interests = Column(ARRAY(String), nullable=True)
     discovery_source = Column(String, nullable=True)
 

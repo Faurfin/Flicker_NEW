@@ -129,6 +129,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             // Использование Row позволяет +7 отображаться всегда
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 const SizedBox(width: 16),
                                 const Text(
@@ -138,6 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 1.0,
+                                    height: 1.2,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -146,6 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     controller: _phoneController,
                                     focusNode: _focusNode,
                                     keyboardType: TextInputType.number,
+                                    textAlignVertical: TextAlignVertical.center,
                                     onChanged: _onPhoneChanged,
                                     inputFormatters: [
                                       FilteringTextInputFormatter.digitsOnly,
@@ -156,11 +159,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                       fontSize: 18,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: 1.0,
+                                      height: 1.2,
                                     ),
                                     decoration: const InputDecoration(
                                       border: InputBorder.none,
                                       isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(vertical: 16),
+                                      contentPadding: EdgeInsets.zero,
                                     ),
                                   ),
                                 ),

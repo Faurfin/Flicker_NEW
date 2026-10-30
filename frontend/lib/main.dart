@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Импорт твоего нового экрана онбординга
 import 'onboarding_screen.dart';
-// Импорт экрана авторизации из твоей структуры
-import 'features/auth/ui/login_screen.dart'; 
+import 'features/auth/ui/login_screen.dart';
+import 'features/home/ui/main_screen.dart';
+import 'features/home/ui/qr_screen.dart';
+import 'features/profile/ui/my_profile_screen.dart';
 
 void main() async {
-  // Обязательная строка перед вызовом SharedPreferences до runApp
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Проверяем, запускалось ли приложение раньше
+
   final prefs = await SharedPreferences.getInstance();
   final isFirstLaunch = prefs.getBool('isFirstLaunch') ?? true;
 
@@ -28,12 +27,17 @@ class FlickerApp extends StatelessWidget {
       title: 'Flicker',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // Темный фон по умолчанию под новый дизайн
-        scaffoldBackgroundColor: const Color(0xFF0A0A0A), 
+        scaffoldBackgroundColor: const Color(0xFF0A0A0A),
         useMaterial3: true,
       ),
-      // Если первый запуск — показываем Onboarding, иначе — LoginScreen
-      home: isFirstLaunch ? const OnboardingScreen() : LoginScreen(),
+      home: isFirstLaunch ? const OnboardingScreen() : const LoginScreen(),
+      routes: {
+        '/main': (context) => const MainScreen(initialIndex: 0),
+        '/search': (context) => const MainScreen(initialIndex: 1),
+        '/chats': (context) => const MainScreen(initialIndex: 3),
+        '/my-profile': (context) => const MainScreen(initialIndex: 4),
+        '/qr': (context) => const QrScreen(),
+      },
     );
   }
 }

@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/api/api_client.dart';
 import '../../profile/ui/alien_profile_screen.dart';
 import 'package:frontend/features/home/ui/qr_screen.dart';
 
@@ -23,9 +21,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   final Color _bgColor = const Color(0xFF0A0A0A);
   final Color _glassColor = const Color(0xFF1C1C1C).withOpacity(0.5);
-
-  // Базовый URL для локальной разработки
-  final String _baseUrl = 'http://localhost:8000';
 
   @override
   void initState() {
@@ -52,27 +47,15 @@ class _SearchScreenState extends State<SearchScreen> {
     setState(() => _isLoading = true);
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final phone = prefs.getString('current_phone') ?? '';
-
-      final encodedQuery = Uri.encodeComponent(query);
-      final encodedPhone = Uri.encodeComponent(phone);
-      final url = Uri.parse(
-        '$_baseUrl/api/users/search?q=$encodedQuery&phone_number=$encodedPhone',
-      );
-
-      final response = await http.get(url);
-
-      if (response.statusCode == 200) {
-        setState(() {
-          _searchResults = jsonDecode(utf8.decode(response.bodyBytes));
-          _isLoading = false;
-        });
-      } else {
-        setState(() => _isLoading = false);
-      }
+      final results = await ApiClient().searchUsers(query);
+      if (!mounted) return;
+      setState(() {
+        _searchResults = results;
+        _isLoading = false;
+      });
     } catch (e) {
       print("Ошибка поиска: $e");
+      if (!mounted) return;
       setState(() => _isLoading = false);
     }
   }
@@ -291,17 +274,18 @@ class _SearchScreenState extends State<SearchScreen> {
             ? user['id'] as int
             : int.tryParse(user['id']?.toString() ?? '');
 
-        String avatarUrl = user['avatar'] ?? "https://via.placeholder.com/150";
-        if (avatarUrl.startsWith('/')) {
-          avatarUrl = '$_baseUrl$avatarUrl';
-        }
+        final String avatarUrl =
+            (user['avatar'] as String?) ?? "https://via.placeholder.com/150";
 
         void openUserProfile() {
           if (userId == null) return;
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => AlienProfileScreen(userId: userId),
+              builder: (context) => AlienProfileScreen(
+                userId: userId,
+                initialNavIndex: 1,
+              ),
             ),
           );
         }
