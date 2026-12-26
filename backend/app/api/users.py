@@ -1,13 +1,17 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, not_, or_, func
 from pydantic import BaseModel
+
 from app.db.database import get_db
 from app.db.models import User, HiddenRecommendation, Friendship
 from app.schemas.users import (
     RecommendedUser,
     HideUserRequest,
     UserProfileDetailResponse,
+    PrivacySettingUpdateRequest,
+    PrivacySettingsResponse,
 )
 
 router = APIRouter(prefix="/users", tags=["Пользователи"])
@@ -18,7 +22,9 @@ async def get_recommendations(
     phone_number: str,
     db: AsyncSession = Depends(get_db),
 ):
-    user_query = await db.execute(select(User).where(User.phone_number == phone_number))
+    user_query = await db.execute(
+        select(User).where(User.phone_number == phone_number)
+    )
     current_user = user_query.scalars().first()
 
     if not current_user or not current_user.interests:
@@ -42,7 +48,6 @@ async def get_recommendations(
         query = query.where(not_(User.id.in_(hidden_ids)))
 
     query = query.limit(5)
-
     result = await db.execute(query)
     matching_users = result.scalars().all()
 
@@ -60,7 +65,7 @@ async def get_recommendations(
         recommendations.append(
             RecommendedUser(
                 id=str(u.id),
-                username=u.name or "Пользователь",
+                username=u.name or "Без имени",
                 subtitle=f"Общие интересы: {common_str}",
                 avatar=avatar,
             )
@@ -75,7 +80,9 @@ async def hide_recommendation(
     phone_number: str,
     db: AsyncSession = Depends(get_db),
 ):
-    user_query = await db.execute(select(User).where(User.phone_number == phone_number))
+    user_query = await db.execute(
+        select(User).where(User.phone_number == phone_number)
+    )
     current_user = user_query.scalars().first()
 
     if not current_user:
@@ -88,7 +95,7 @@ async def hide_recommendation(
     db.add(hidden_record)
     await db.commit()
 
-    return {"message": "Пользователь навсегда скрыт"}
+    return {"message": "Пользователь скрыт"}
 
 
 class UserProfile(BaseModel):
@@ -99,8 +106,13 @@ class UserProfile(BaseModel):
 
 
 @router.get("/me", response_model=UserProfile)
-async def get_my_profile(phone_number: str, db: AsyncSession = Depends(get_db)):
-    user_query = await db.execute(select(User).where(User.phone_number == phone_number))
+async def get_my_profile(
+    phone_number: str,
+    db: AsyncSession = Depends(get_db),
+):
+    user_query = await db.execute(
+        select(User).where(User.phone_number == phone_number)
+    )
     current_user = user_query.scalars().first()
 
     if not current_user:
@@ -122,6 +134,55 @@ async def get_my_profile(phone_number: str, db: AsyncSession = Depends(get_db)):
     )
 
 
+@router.get("/me/privacy", response_model=PrivacySettingsResponse)
+async def get_my_privacy_settings(
+    phone_number: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(User).where(User.phone_number == phone_number)
+    )
+    current_user = result.scalars().first()
+    if not current_user:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+
+    return PrivacySettingsResponse(
+        who_can_message=current_user.who_can_message or "friends",
+        who_can_add_friend=current_user.who_can_add_friend or "friends",
+        who_sees_online=current_user.who_sees_online or "friends",
+        who_sees_stories=current_user.who_sees_stories or "friends",
+    )
+
+
+@router.patch("/me/privacy", response_model=PrivacySettingsResponse)
+async def update_my_privacy_setting(
+    payload: PrivacySettingUpdateRequest,
+    phone_number: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+):
+    target_phone = phone_number or payload.phone_number
+    if not target_phone:
+        raise HTTPException(status_code=400, detail="Не указан phone_number")
+
+    result = await db.execute(
+        select(User).where(User.phone_number == target_phone)
+    )
+    current_user = result.scalars().first()
+    if not current_user:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+
+    setattr(current_user, payload.key, payload.value)
+    await db.commit()
+    await db.refresh(current_user)
+
+    return PrivacySettingsResponse(
+        who_can_message=current_user.who_can_message or "friends",
+        who_can_add_friend=current_user.who_can_add_friend or "friends",
+        who_sees_online=current_user.who_sees_online or "friends",
+        who_sees_stories=current_user.who_sees_stories or "friends",
+    )
+
+
 @router.get("/search")
 async def search_users(
     q: str = Query(""),
@@ -129,7 +190,6 @@ async def search_users(
     db: AsyncSession = Depends(get_db),
 ):
     stmt = select(User)
-
     if phone_number:
         stmt = stmt.filter(User.phone_number != phone_number)
 
@@ -161,14 +221,12 @@ async def get_user_profile_by_id(
     phone_number: str = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    # 1. Ищем целевого пользователя по ID
     target_query = await db.execute(select(User).where(User.id == user_id))
     target_user = target_query.scalars().first()
 
     if not target_user:
         raise HTTPException(status_code=404, detail="Пользователь не найден")
 
-    # 2. Считаем количество друзей (статус 'accepted' в таблице friendships)
     friends_count_query = await db.execute(
         select(func.count(Friendship.id)).where(
             and_(
@@ -182,7 +240,6 @@ async def get_user_profile_by_id(
     )
     friends_count = friends_count_query.scalar() or 0
 
-    # 3. Определяем статус дружбы с текущим авторизованным пользователем
     friendship_status = "none"
     if phone_number:
         current_query = await db.execute(
@@ -209,18 +266,16 @@ async def get_user_profile_by_id(
                     )
                 )
                 relation = rel_query.scalars().first()
-
                 if relation:
                     if relation.status == "accepted":
                         friendship_status = "friends"
                     elif relation.status == "pending":
                         friendship_status = "request_sent"
 
-    # 4. Формируем корректный URL аватара и описание профиля (bio)
     avatar_url = target_user.avatar_url
     if avatar_url and not avatar_url.startswith("http"):
         avatar_url = f"http://localhost:8000/{avatar_url.lstrip('/')}"
-        
+
     cover_url = getattr(target_user, "cover_url", None)
     if cover_url and not cover_url.startswith("http"):
         cover_url = f"http://localhost:8000/{cover_url.lstrip('/')}"
@@ -238,8 +293,8 @@ async def get_user_profile_by_id(
         id=target_user.id,
         username=username,
         avatar_url=avatar_url,
+        cover_url=cover_url,
         bio=bio_text,
         friends_count=friends_count,
         friendship_status=friendship_status,
-        cover_url=cover_url,
     )

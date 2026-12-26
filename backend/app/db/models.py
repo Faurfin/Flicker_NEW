@@ -11,13 +11,19 @@ class User(Base):
     phone_number = Column(String, unique=True, index=True, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    # Поля профиля:
+    # Данные профиля
     name = Column(String, nullable=True)
     bio = Column(String, nullable=True)
     avatar_url = Column(String, nullable=True)
     cover_url = Column(String, nullable=True)
     interests = Column(ARRAY(String), nullable=True)
     discovery_source = Column(String, nullable=True)
+
+    # Настройки конфиденциальности ('all' | 'friends' | 'nobody' | 'contacts')
+    who_can_message = Column(String, nullable=False, default="friends", server_default="friends")
+    who_can_add_friend = Column(String, nullable=False, default="friends", server_default="friends")
+    who_sees_online = Column(String, nullable=False, default="friends", server_default="friends")
+    who_sees_stories = Column(String, nullable=False, default="friends", server_default="friends")
 
 
 class HiddenRecommendation(Base):
@@ -34,6 +40,5 @@ class Friendship(Base):
     id = Column(Integer, primary_key=True, index=True)
     requester_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
     addressee_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
-    # Статусы в БД: 'pending' (заявка отправлена) | 'accepted' (в друзьях)
     status = Column(String, nullable=False, default="pending")
     created_at = Column(DateTime(timezone=True), server_default=func.now())

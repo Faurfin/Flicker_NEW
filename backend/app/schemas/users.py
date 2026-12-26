@@ -1,6 +1,27 @@
 from typing import List, Literal, Optional
 from pydantic import BaseModel
 
+PrivacyKey = Literal[
+    "who_can_message",
+    "who_can_add_friend",
+    "who_sees_online",
+    "who_sees_stories",
+]
+PrivacyValue = Literal["all", "friends", "nobody", "contacts"]
+
+
+class PrivacySettingUpdateRequest(BaseModel):
+    key: PrivacyKey
+    value: PrivacyValue
+    phone_number: Optional[str] = None
+
+
+class PrivacySettingsResponse(BaseModel):
+    who_can_message: PrivacyValue = "friends"
+    who_can_add_friend: PrivacyValue = "friends"
+    who_sees_online: PrivacyValue = "friends"
+    who_sees_stories: PrivacyValue = "friends"
+
 
 class RecommendedUser(BaseModel):
     id: str
@@ -21,13 +42,3 @@ class UserProfileDetailResponse(BaseModel):
     bio: str
     friends_count: int
     friendship_status: Literal["none", "request_sent", "friends", "self"]
-
-
-class ProfileUpdateRequest(BaseModel):
-    phone_number: str
-    name: str
-    bio: Optional[str] = None
-    interests: Optional[list[str]] = None
-    discovery_source: Optional[str] = None
-    avatar_base64: Optional[str] = None
-    cover_base64: Optional[str] = None

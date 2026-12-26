@@ -1,6 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+typedef PrivacySettingsMap = Map<String, String>;
+typedef SearchResultList = List<dynamic>;
+typedef RecommendedUserList = List<RecommendedUser>;
+
 /// Модель рекомендованного пользователя (GET /api/users/recommendations)
 class RecommendedUser {
   final String id;
@@ -109,7 +113,7 @@ class ApiClient {
         );
 
   /// Поиск пользователей (GET /api/users/search)
-  Future<List<dynamic>> searchUsers(String query) async {
+  Future<SearchResultList> searchUsers(String query) async {
     final prefs = await SharedPreferences.getInstance();
     final currentPhone = prefs.getString('current_phone') ?? '';
 
@@ -133,7 +137,7 @@ class ApiClient {
   }
 
   /// Получение списка рекомендаций по общим интересам (GET /api/users/recommendations)
-  Future<List<RecommendedUser>> getRecommendations() async {
+  Future<RecommendedUserList> getRecommendations() async {
     final prefs = await SharedPreferences.getInstance();
     final currentPhone = prefs.getString('current_phone') ?? '';
 
@@ -237,5 +241,54 @@ class ApiClient {
     );
 
     return response.statusCode == 200 || response.statusCode == 201;
+  }
+
+  /// Получение текущих настроек конфиденциальности (GET /api/users/me/privacy)
+  Future<PrivacySettingsMap> getPrivacySettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final currentPhone = prefs.getString('current_phone');
+
+    if (currentPhone == null || currentPhone.isEmpty) {
+      throw Exception('Номер телефона текущего пользователя не найден');
+    }
+
+    try {
+      final response = await dio.get(
+        '/users/me/privacy',
+        queryParameters: {'phone_number': currentPhone},
+      );
+      final data = response.data as Map<String, dynamic>;
+      return data.map((k, v) => MapEntry(k, v.toString()));
+    } catch (e) {
+      throw Exception('Не удалось загрузить настройки конфиденциальности: $e');
+    }
+  }
+
+  /// Обновление настройки конфиденциальности (PATCH /api/users/me/privacy)
+  Future<void> updatePrivacySetting(String key, String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    final currentPhone = prefs.getString('current_phone');
+
+    if (currentPhone == null || currentPhone.isEmpty) {
+      throw Exception('Номер телефона текущего пользователя не найден');
+    }
+
+    try {
+      final response = await dio.patch(
+        '/users/me/privacy',
+        queryParameters: {'phone_number': currentPhone},
+        data: {
+          'key': key,
+          'value': value,
+          'phone_number': currentPhone,
+        },
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception('Ошибка сохранения настройки: ${response.statusCode}');
+      }
+    } catch (e) {
+      throw Exception('Не удалось сохранить настройку конфиденциальности: $e');
+    }
   }
 }

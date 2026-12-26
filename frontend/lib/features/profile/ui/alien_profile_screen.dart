@@ -3,7 +3,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../home/ui/main_screen.dart';
+import '../../home/ui/widgets/alien_profile_options_sheet.dart';
 import '../../home/ui/widgets/custom_bottom_nav_bar.dart';
+import '../../home/ui/widgets/report_user_sheet.dart';
 
 class AlienProfileScreen extends StatefulWidget {
   final int userId;
@@ -87,6 +89,48 @@ class _AlienProfileScreenState extends State<AlienProfileScreen> {
         reverseTransitionDuration: Duration.zero,
       ),
       (route) => false,
+    );
+  }
+
+  void _showProfileOptions(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => AlienProfileOptionsSheet(
+        onReportTap: () async {
+          Navigator.pop(sheetContext);
+
+          final bool? result = await showModalBottomSheet<bool>(
+            context: context,
+            backgroundColor: Colors.transparent,
+            isScrollControlled: true,
+            builder: (context) => const ReportUserSheet(),
+          );
+
+          if (result == true && mounted) {
+            final double bottomOffset =
+                CustomBottomNavBar.footerHeight(this.context) + 12.0;
+            ScaffoldMessenger.of(this.context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  backgroundColor: Colors.transparent,
+                  elevation: 0.0,
+                  behavior: SnackBarBehavior.floating,
+                  padding: EdgeInsets.zero,
+                  margin: EdgeInsets.fromLTRB(
+                    _sidePadding,
+                    0.0,
+                    _sidePadding,
+                    bottomOffset,
+                  ),
+                  content: const ReportSentSnackBarContent(),
+                ),
+              );
+          }
+        },
+      ),
     );
   }
 
@@ -195,7 +239,7 @@ class _AlienProfileScreenState extends State<AlienProfileScreen> {
             const Spacer(),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () {},
+              onTap: () => _showProfileOptions(context),
               child: SvgPicture.asset(
                 'assets/icons/more.svg',
                 width: 24.0,

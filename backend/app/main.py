@@ -13,12 +13,12 @@ from app.db.database import engine, Base
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        await conn.execute(
-            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio VARCHAR;")
-        )
-        await conn.execute(
-            text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cover_url VARCHAR;")
-        )
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS bio VARCHAR;"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS cover_url VARCHAR;"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS who_can_message VARCHAR DEFAULT 'friends';"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS who_can_add_friend VARCHAR DEFAULT 'friends';"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS who_sees_online VARCHAR DEFAULT 'friends';"))
+        await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS who_sees_stories VARCHAR DEFAULT 'friends';"))
     yield
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

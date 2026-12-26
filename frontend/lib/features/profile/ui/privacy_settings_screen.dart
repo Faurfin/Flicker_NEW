@@ -1,10 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_colors.dart';
+import 'privacy_selection_screen.dart';
 
-class PrivacySettingsScreen extends StatelessWidget {
+class _PrivacyOption {
+  final String settingKey;
+  final String title;
+  final String screenTitle;
+  final String description;
+  final String defaultValue;
+
+  const _PrivacyOption({
+    required this.settingKey,
+    required this.title,
+    required this.screenTitle,
+    required this.description,
+    required this.defaultValue,
+  });
+}
+
+class PrivacySettingsScreen extends StatefulWidget {
   const PrivacySettingsScreen({super.key});
 
+  @override
+  State<PrivacySettingsScreen> createState() => _PrivacySettingsScreenState();
+}
+
+class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   // Геометрия из Figma (кадр 375 px; отсчёт от нижней границы статус-бара)
   static const double _topBarTopGap = 12.0;
   static const double _topBarHeight = 56.0;
@@ -39,13 +62,85 @@ class PrivacySettingsScreen extends StatelessWidget {
     letterSpacing: 0.42,
   );
 
-  // Моковые значения настроек (до подключения API)
-  static const List<(String title, String value)> _options = [
-    ('Кто может писать мне', 'Друзья'),
-    ('Кто может отправлять заявки в друзья', 'Друзья'),
-    ('Кто видит мой статус онлайн', 'Друзья'),
-    ('Кто видит мои истории', 'Друзья'),
+  // Варианты одинаковы на всех четырёх экранах выбора (порядок как в макете)
+  static const List<String> _audienceOptions = [
+    'Друзья',
+    'Никто',
+    'Все пользователи',
+    'Контакты',
   ];
+
+  static const List<_PrivacyOption> _options = [
+    _PrivacyOption(
+      settingKey: 'who_can_message',
+      title: 'Кто может писать мне',
+      screenTitle: 'Кто может писать',
+      description: 'Кто может отправлять вам сообщения',
+      defaultValue: 'Друзья',
+    ),
+    _PrivacyOption(
+      settingKey: 'who_can_add_friend',
+      title: 'Кто может отправлять заявки в друзья',
+      screenTitle: 'Заявки в друзья',
+      description: 'Кто может добавлять вас в друзья',
+      defaultValue: 'Друзья',
+    ),
+    _PrivacyOption(
+      settingKey: 'who_sees_online',
+      title: 'Кто видит мой статус онлайн',
+      screenTitle: 'Статус',
+      description: 'Кто видит ваш статус',
+      defaultValue: 'Друзья',
+    ),
+    _PrivacyOption(
+      settingKey: 'who_sees_stories',
+      title: 'Кто видит мои истории',
+      screenTitle: 'Истории',
+      description: 'Кто может видеть ваши истории',
+      defaultValue: 'Друзья',
+    ),
+  ];
+
+  final Map<String, String> _selectedValues = {
+    for (final opt in _options) opt.settingKey: opt.defaultValue,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPrivacySettings();
+  }
+
+  String _mapBackendValueToLabel(String backendValue) {
+    switch (backendValue) {
+      case 'all':
+        return 'Все пользователи';
+      case 'friends':
+        return 'Друзья';
+      case 'nobody':
+        return 'Никто';
+      case 'contacts':
+        return 'Контакты';
+      default:
+        return 'Друзья';
+    }
+  }
+
+  Future<void> _loadPrivacySettings() async {
+    try {
+      final data = await ApiClient().getPrivacySettings();
+      if (!mounted) return;
+      setState(() {
+        for (final entry in data.entries) {
+          if (_selectedValues.containsKey(entry.key)) {
+            _selectedValues[entry.key] = _mapBackendValueToLabel(entry.value);
+          }
+        }
+      });
+    } catch (_) {
+      // Оставляем дефолтные значения при отсутствии сети
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -80,8 +175,7 @@ class PrivacySettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final option in _options)
-                _buildOption(title: option.$1, value: option.$2),
+              for (final option in _options) _buildOption(context, option),
               _buildGroupDivider(),
               _buildBlockedUsersItem(),
             ],
@@ -133,15 +227,38 @@ class PrivacySettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildOption({required String title, required String value}) {
+  Widget _buildOption(BuildContext context, _PrivacyOption option) {
+    final String currentValue =
+        _selectedValues[option.settingKey] ?? option.defaultValue;
+
     return _buildRow(
       minHeight: _optionMinHeight,
+      onTap: () async {
+        final String? updatedSelection =
+            await Navigator.of(context).push<String>(
+          MaterialPageRoute(
+            builder: (context) => PrivacySelectionScreen(
+              settingKey: option.settingKey,
+              title: option.screenTitle,
+              description: option.description,
+              options: _audienceOptions,
+              currentSelection: currentValue,
+            ),
+          ),
+        );
+
+        if (updatedSelection != null && mounted) {
+          setState(() {
+            _selectedValues[option.settingKey] = updatedSelection;
+          });
+        }
+      },
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: _textGap,
         children: [
-          Text(title, style: _titleStyle),
-          Text(value, style: _valueStyle),
+          Text(option.title, style: _titleStyle),
+          Text(currentValue, style: _valueStyle),
         ],
       ),
     );
@@ -150,6 +267,7 @@ class PrivacySettingsScreen extends StatelessWidget {
   Widget _buildBlockedUsersItem() {
     return _buildRow(
       minHeight: _linkMinHeight,
+      onTap: () {},
       leadingIconPath: 'assets/icons/settings_blocked_users.svg',
       content: const Text('Заблокированные пользователи', style: _titleStyle),
     );
@@ -158,11 +276,12 @@ class PrivacySettingsScreen extends StatelessWidget {
   Widget _buildRow({
     required double minHeight,
     required Widget content,
+    required VoidCallback onTap,
     String? leadingIconPath,
   }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () {},
+      onTap: onTap,
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: minHeight),
         child: Padding(
